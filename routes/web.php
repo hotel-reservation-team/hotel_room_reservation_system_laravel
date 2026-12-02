@@ -16,3 +16,12 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('welcome');
 });
+
+// Laravel's password broker includes this named URL in the reset email.
+// The client application can replace this route with its reset-password page.
+Route::get('/reset-password/{token}', function (string $token) {
+    return response()->json([
+        'message' => 'Use this token with the password reset endpoint.',
+        'token' => $token,
+    ]);
+})->name('password.reset');
