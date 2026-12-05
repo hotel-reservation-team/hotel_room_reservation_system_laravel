@@ -7,16 +7,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use Illuminate\Support\Facades\DB;
-use App\Models\User;
 
 class PasswordController extends Controller
 {
 //test form
-    public function forgotPassword()
-    {
-        return view('auth.forgot-password');
-    }
     public function sendResetLink(Request $request)
     {
         $request->validate([
@@ -26,43 +20,11 @@ class PasswordController extends Controller
             $request->only('email')
         );
         return $status === Password::RESET_LINK_SENT
-            ? back()->with('success', 'Reset link sent to your Gmail!')
+            ? back()->with('success', 'Reset link sent to your email!')
             : back()->withErrors(['email' => __($status)]);
     }
-    public function resetPassword(Request $request, $token)
-    {
-        return view('auth.reset-password', [
-            'token' => $token,
-            'email' => $request->email
-        ]);
-    }
-    public function updatePassword(Request $request)
-    {
-        $request->validate([
-            'token' => 'required',
-            'email' => 'required|email',
-            'password' => 'required|min:8|confirmed',
-        ]);
-        $status = Password::reset(
-            $request->only(
-                'email',
-                'password',
-                'password_confirmation',
-                'token'
-            ),
-            function ($user, $password) {
-                $user->forceFill([
-                    'password' => Hash::make($password)
-                ])->save();
-
-                $user->setRememberToken(Str::random(60));
-            }
-        );
-
-        return $status === Password::PASSWORD_RESET
-            ? redirect('/login')->with('success', 'Password reset successfully!')
-            : back()->withErrors(['email' => [__($status)]]);
-    }
+   
+    
 
 
 //test api
@@ -79,7 +41,7 @@ class PasswordController extends Controller
         if ($status === Password::RESET_LINK_SENT) {
             return response()->json([
                 'success' => true,
-                'message' => 'Password reset link sent to your Gmail!',
+                'message' => 'Password reset link sent to your email!',
             ], 200);
         }
 
@@ -107,6 +69,9 @@ class PasswordController extends Controller
                     'password' => Hash::make($password),
                     'remember_token' => Str::random(60),
                 ])->save();
+
+                // A password reset must invalidate every previously issued API token.
+                $user->tokens()->delete();
             }
         );
         if ($status === Password::PASSWORD_RESET) {
