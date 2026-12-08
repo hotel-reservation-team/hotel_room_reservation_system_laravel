@@ -1,7 +1,8 @@
 
 <?php
 
-use App\Http\Controllers\AuthController;
+use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\RoomAvailabilityController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Auth\PasswordController;
@@ -21,3 +22,5 @@ Route::post('/reset-password', [
     PasswordController::class,
     'updatePasswordApi'
 ]);
+
+Route::get('/rooms/availability', [RoomAvailabilityController::class, 'index']);
