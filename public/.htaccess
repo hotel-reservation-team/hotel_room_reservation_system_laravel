@@ -19,3 +19,14 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# Render's Apache/edge can complete an OPTIONS request before Laravel handles
+# it. Keep the preflight response restricted to the deployed frontend origin.
+<IfModule mod_headers.c>
+    SetEnvIfExpr "%{REQUEST_METHOD} == 'OPTIONS' && req('Origin') == 'https://hotel-reservation-frontend-seven.vercel.app'" CORS_PREFLIGHT
+
+    Header always set Access-Control-Allow-Origin "https://hotel-reservation-frontend-seven.vercel.app" env=CORS_PREFLIGHT
+    Header always set Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS" env=CORS_PREFLIGHT
+    Header always set Access-Control-Allow-Headers "Accept, Content-Type, Authorization, X-Requested-With, X-CSRF-TOKEN" env=CORS_PREFLIGHT
+    Header always set Vary "Origin" env=CORS_PREFLIGHT
+</IfModule>
