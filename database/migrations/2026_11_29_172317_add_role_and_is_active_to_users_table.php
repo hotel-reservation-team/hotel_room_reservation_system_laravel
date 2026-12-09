@@ -12,8 +12,13 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->enum('role', ['admin', 'staff']);
-            $table->boolean('is_active')->default(true);
+            if (! Schema::hasColumn('users', 'role')) {
+                $table->enum('role', ['admin', 'staff']);
+            }
+
+            if (! Schema::hasColumn('users', 'is_active')) {
+                $table->boolean('is_active')->default(true);
+            }
         });
     }
 
@@ -22,8 +27,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->dropColumn(['role', 'is_active']);
-        });
+        // These columns are owned by the original create_users_table migration.
     }
 };
