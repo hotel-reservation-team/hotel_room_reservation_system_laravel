@@ -13,6 +13,9 @@ Route::get('/cors-debug', function () {
         'environment' => app()->environment(),
         'cors_origins' => config('cors.allowed_origins'),
         'cors_paths' => config('cors.paths'),
+
+        'received_origin' => request()->header('Origin'),
+        'request_method' => request()->method(),
     ]);
 });
 Route::get('/cors-debug', function () {
