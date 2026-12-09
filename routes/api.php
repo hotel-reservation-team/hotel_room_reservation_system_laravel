@@ -23,6 +23,8 @@ Route::get('/cors-debug', function () {
         'received_origin' => request()->header('Origin'),
         'request_method' => request()->method(),
         'global_middleware' => $property->getValue($kernel),
+        'request_path' => request()->path(),
+'matches_api_path' => request()->is('api/*'),
     ]);
 });
 
