@@ -18,17 +18,13 @@ Route::get('/cors-debug', function () {
 Route::get('/cors-debug', function () {
     return response()->json([
         'environment' => app()->environment(),
-
         'cors_origins' => config('cors.allowed_origins'),
-
         'cors_paths' => config('cors.paths'),
-
-        'global_middleware' => app(
-            \Illuminate\Foundation\Http\Kernel::class
-        )->getMiddleware(),
+        'cors_middleware' => class_exists(
+            \Illuminate\Http\Middleware\HandleCors::class
+        ),
     ]);
 });
-
 Route::post('/forgot-password', [
     PasswordController::class,
     'sendResetLinkApi'
