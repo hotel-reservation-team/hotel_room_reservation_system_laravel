@@ -17,6 +17,16 @@ This document describes the authentication APIs available for frontend testing.
 
 > Replace `{BASE_URL}` in the examples below with your actual API base URL.
 
+Examples:
+
+```text
+# Local
+http://127.0.0.1:8000
+
+# Production
+https://your-backend.onrender.com
+```
+
 ### Required headers
 
 For JSON requests:
@@ -35,6 +45,24 @@ Authorization: Bearer {token}
 ### CORS
 
 The API allows requests from any origin (`config/cors.php`), so the frontend can call it directly from the dev server (default `http://localhost:5173`).
+
+For production, restrict `allowed_origins` to the real frontend domain instead of allowing every origin.
+
+### Password-reset email delivery
+
+Password-reset emails are sent through the custom Mailgun HTTP API channel over HTTPS. The backend does not use the SMTP host/port for this flow.
+
+Required backend environment variables:
+
+```env
+MAIL_FROM_ADDRESS=postmaster@your-mailgun-domain
+MAIL_FROM_NAME="Hotel Reservation"
+MAILGUN_DOMAIN=your-mailgun-domain
+MAILGUN_SECRET=your-mailgun-api-key
+MAILGUN_ENDPOINT=https://api.mailgun.net
+```
+
+Never commit `MAILGUN_SECRET` or any other real credential to GitHub.
 
 ---
 
@@ -197,7 +225,7 @@ Sends a password reset link to the user's email.
 ```json
 {
   "success": true,
-  "message": "Password reset link sent to your Gmail!"
+  "message": "Password reset link sent to your email!"
 }
 ```
 
@@ -227,6 +255,12 @@ http://localhost:5173/reset-password?token=abc123...&email=admingenz123@gmail.co
 ```
 
 > The frontend `/reset-password` page should read `token` and `email` from the query string and submit them to `/api/reset-password` (see next section). Links expire after 60 minutes.
+
+For production, the link uses the production `FRONTEND_URL`, for example:
+
+```text
+https://hotel-reservation-frontend-seven.vercel.app/reset-password?token={token}&email={email}
+```
 
 ---
 
@@ -297,7 +331,7 @@ Password does not meet requirements (Laravel validation error format):
 4. **Forgot password** with a valid email → check inbox for the reset link.
 5. Open the reset link → confirm it loads the frontend with `token` and `email` in the query string.
 6. **Reset password** → confirm success, then log in with the new password.
-7. Test error cases: wrong password (401), deactivated account (403), missing/invalid token (401), invalid reset token (422).
+7. Test error cases: wrong password (401), deactivated account (403), missing reset fields (422), invalid/expired reset token (422), and invalid/revoked API access token (401).
 
 ---
 
