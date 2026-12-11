@@ -3,6 +3,7 @@
 
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\PasswordController;
+use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\RoomAvailabilityController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -31,4 +32,9 @@ Route::post('/reset-password', [
 Route::get('/rooms/availability', [
     RoomAvailabilityController::class,
     'index'
+]);
+
+Route::middleware(['auth:sanctum', 'admin'])->get('/admin/dashboard', [
+    DashboardController::class,
+    'index',
 ]);

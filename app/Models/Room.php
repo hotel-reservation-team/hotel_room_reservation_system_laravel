@@ -3,35 +3,15 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
-<<<<<<< HEAD
 use Illuminate\Database\Eloquent\Relations\HasMany;
-=======
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
->>>>>>> origin/feature/room-database
+use Illuminate\Database\Eloquent\Model;
 
 class Room extends Model
 {
     use HasFactory;
 
     protected $fillable = [
-<<<<<<< HEAD
-        'number',
-        'type',
-        'capacity',
-        'price_per_night',
-        'is_active',
-    ];
-
-    protected $casts = [
-        'price_per_night' => 'decimal:2',
-        'is_active' => 'boolean',
-    ];
-
-    public function reservations(): HasMany
-    {
-        return $this->hasMany(Reservation::class);
-=======
         'room_type_id',
         'room_number',
         'floor',
@@ -43,6 +23,10 @@ class Room extends Model
     public function roomType(): BelongsTo
     {
         return $this->belongsTo(RoomType::class);
->>>>>>> origin/feature/room-database
+    }
+
+    public function reservations(): HasMany
+    {
+        return $this->hasMany(Reservation::class);
     }
 }

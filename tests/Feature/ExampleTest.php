@@ -10,9 +10,9 @@ class ExampleTest extends TestCase
     /**
      * A basic test example.
      */
-    public function test_the_application_returns_a_successful_response(): void
+    public function test_the_room_availability_api_returns_a_successful_response(): void
     {
-        $response = $this->get('/');
+        $response = $this->getJson('/api/rooms/availability?check_in_date=2030-06-10&check_out_date=2030-06-12');
 
         $response->assertStatus(200);
     }

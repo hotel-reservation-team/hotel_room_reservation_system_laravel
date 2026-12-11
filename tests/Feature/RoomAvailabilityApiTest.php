@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Reservation;
 use App\Models\Room;
+use App\Models\RoomType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -13,25 +14,32 @@ class RoomAvailabilityApiTest extends TestCase
 
     public function test_it_returns_only_rooms_without_overlapping_active_reservations(): void
     {
-        $available = Room::create(['number' => '101', 'type' => 'standard', 'capacity' => 2, 'price_per_night' => 80]);
-        $reserved = Room::create(['number' => '102', 'type' => 'standard', 'capacity' => 2, 'price_per_night' => 80]);
-        $cancelled = Room::create(['number' => '103', 'type' => 'suite', 'capacity' => 4, 'price_per_night' => 150]);
+        $standard = RoomType::create(['name' => 'Standard', 'code' => 'STD', 'capacity' => 2, 'base_nightly_rate' => 80, 'status' => 'active']);
+        $suite = RoomType::create(['name' => 'Suite', 'code' => 'STE', 'capacity' => 4, 'base_nightly_rate' => 150, 'status' => 'active']);
+        $available = Room::create(['room_type_id' => $standard->id, 'room_number' => '101', 'floor' => 1]);
+        $reserved = Room::create(['room_type_id' => $standard->id, 'room_number' => '102', 'floor' => 1]);
+        $cancelled = Room::create(['room_type_id' => $suite->id, 'room_number' => '103', 'floor' => 1]);
 
         Reservation::create(['room_id' => $reserved->id, 'check_in_date' => '2030-06-12', 'check_out_date' => '2030-06-15', 'status' => 'confirmed']);
         Reservation::create(['room_id' => $cancelled->id, 'check_in_date' => '2030-06-12', 'check_out_date' => '2030-06-15', 'status' => 'cancelled']);
 
-        $this->getJson('/api/rooms/availability?check_in_date=2030-06-10&check_out_date=2030-06-13')
+        $response = $this->getJson('/api/rooms/availability?check_in_date=2030-06-10&check_out_date=2030-06-13')
             ->assertOk()
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('meta.count', 2)
-            ->assertJsonFragment(['id' => $available->id])
-            ->assertJsonFragment(['id' => $cancelled->id])
-            ->assertJsonMissing(['id' => $reserved->id]);
+            ->assertJsonPath('data.0.id', $available->id)
+            ->assertJsonPath('data.1.id', $cancelled->id);
+
+        $this->assertNotContains(
+            $reserved->id,
+            collect($response->json('data'))->pluck('id')->all()
+        );
     }
 
     public function test_a_checkout_on_another_guests_checkin_day_is_available(): void
     {
-        $room = Room::create(['number' => '201', 'type' => 'standard', 'capacity' => 2, 'price_per_night' => 80]);
+        $type = RoomType::create(['name' => 'Standard', 'code' => 'STD', 'capacity' => 2, 'base_nightly_rate' => 80, 'status' => 'active']);
+        $room = Room::create(['room_type_id' => $type->id, 'room_number' => '201', 'floor' => 2]);
         Reservation::create(['room_id' => $room->id, 'check_in_date' => '2030-06-10', 'check_out_date' => '2030-06-12', 'status' => 'pending']);
 
         $this->getJson('/api/rooms/availability?check_in_date=2030-06-12&check_out_date=2030-06-15')
@@ -41,8 +49,10 @@ class RoomAvailabilityApiTest extends TestCase
 
     public function test_it_filters_by_guest_capacity_and_room_type(): void
     {
-        Room::create(['number' => '301', 'type' => 'standard', 'capacity' => 2, 'price_per_night' => 80]);
-        $suite = Room::create(['number' => '302', 'type' => 'suite', 'capacity' => 4, 'price_per_night' => 150]);
+        $standard = RoomType::create(['name' => 'Standard', 'code' => 'STD', 'capacity' => 2, 'base_nightly_rate' => 80, 'status' => 'active']);
+        $suiteType = RoomType::create(['name' => 'Suite', 'code' => 'STE', 'capacity' => 4, 'base_nightly_rate' => 150, 'status' => 'active']);
+        Room::create(['room_type_id' => $standard->id, 'room_number' => '301', 'floor' => 3]);
+        $suite = Room::create(['room_type_id' => $suiteType->id, 'room_number' => '302', 'floor' => 3]);
 
         $this->getJson('/api/rooms/availability?check_in_date=2030-06-10&check_out_date=2030-06-12&guests=3&room_type=suite')
             ->assertOk()
