@@ -38,6 +38,17 @@ class DashboardController extends Controller
                     ->count(),
                 'total_bookings' => Reservation::whereIn('status', ['pending', 'confirmed'])->count(),
                 'recent_bookings' => $recentBookings,
+                'rooms' => [
+                    'total' => Room::count(),
+                    'active' => Room::where('status', 'available')->count(),
+                    'inactive' => Room::whereIn('status', ['occupied', 'maintenance'])->count(),
+                ],
+                'reservations' => [
+                    'total' => Reservation::count(),
+                    'pending' => Reservation::where('status', 'pending')->count(),
+                    'confirmed' => Reservation::where('status', 'confirmed')->count(),
+                    'cancelled' => Reservation::where('status', 'cancelled')->count(),
+                ],
             ],
         ]);
     }

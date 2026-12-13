@@ -4,6 +4,7 @@
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\RoomController;
 use App\Http\Controllers\RoomAvailabilityController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -34,7 +35,8 @@ Route::get('/rooms/availability', [
     'index'
 ]);
 
-Route::middleware(['auth:sanctum', 'admin'])->get('/admin/dashboard', [
-    DashboardController::class,
-    'index',
-]);
+Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
+    Route::get('/dashboard', [DashboardController::class, 'index']);
+    Route::apiResource('rooms', RoomController::class);
+    Route::patch('/rooms/{room}/status', [RoomController::class, 'updateStatus']);
+});
