@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\RoomAvailabilityController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Admin\RoomTypeController;
 
 Route::post('/forgot-password', [
     PasswordController::class,
@@ -35,4 +36,8 @@ Route::get('/rooms/availability', [
 Route::middleware(['auth:sanctum', 'admin'])->get('/admin/dashboard', [
     DashboardController::class,
     'index',
-]);
+
+
+    Route::apiResource('room-types', RoomTypeController::class)
+    ]);
+
