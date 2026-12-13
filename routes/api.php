@@ -1,6 +1,4 @@
-
 <?php
-
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Admin\DashboardController;
