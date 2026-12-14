@@ -33,11 +33,13 @@ Route::get('/rooms/availability', [
     'index'
 ]);
 
-Route::middleware(['auth:sanctum', 'admin'])->get('/admin/dashboard', [
-    DashboardController::class,
-    'index',
+Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
 
-
-    Route::apiResource('room-types', RoomTypeController::class)
+    Route::get('/dashboard', [
+        DashboardController::class,
+        'index'
     ]);
 
+    Route::apiResource('room-types', RoomTypeController::class);
+
+});
