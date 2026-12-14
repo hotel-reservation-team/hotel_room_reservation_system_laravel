@@ -1,4 +1,3 @@
-
 <?php
 
 use App\Http\Controllers\Auth\AuthController;
@@ -8,6 +7,7 @@ use App\Http\Controllers\Admin\RoomController;
 use App\Http\Controllers\RoomAvailabilityController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Admin\RoomTypeController;
 
 Route::post('/forgot-password', [
     PasswordController::class,
@@ -40,3 +40,10 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     Route::apiResource('rooms', RoomController::class);
     Route::patch('/rooms/{room}/status', [RoomController::class, 'updateStatus']);
 });
+Route::middleware(['auth:sanctum', 'admin'])->get('/admin/dashboard', [
+    DashboardController::class,
+    'index',
+
+
+    Route::apiResource('room-types', RoomTypeController::class)
+]);

@@ -103,7 +103,6 @@ class Room extends Model
     {
         return $this->belongsTo(RoomType::class);
     }
-
     public function reservations(): HasMany
     {
         return $this->hasMany(Reservation::class);
