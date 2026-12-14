@@ -40,6 +40,6 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
         'index'
     ]);
 
+    
     Route::apiResource('room-types', RoomTypeController::class);
-
-});
+    });
