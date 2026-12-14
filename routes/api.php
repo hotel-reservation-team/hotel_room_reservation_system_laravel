@@ -47,3 +47,11 @@ Route::middleware(['auth:sanctum', 'admin'])->get('/admin/dashboard', [
 
     Route::apiResource('room-types', RoomTypeController::class)
 ]);
+
+    Route::get('/dashboard', [
+        DashboardController::class,
+        'index'
+    ]);
+
+    Route::apiResource('room-types', RoomTypeController::class);
+
