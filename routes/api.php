@@ -45,4 +45,4 @@ Route::middleware(['auth:sanctum', 'admin'])
 Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index']); 
     Route::apiResource('room-types', RoomTypeController::class);
-});
+    });
