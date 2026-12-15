@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\RoomType;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class RoomTypeController extends Controller
 {
@@ -20,7 +20,7 @@ class RoomTypeController extends Controller
             'search' => 'nullable|string|max:255',
             'status' => [
                 'nullable',
-                Rule::in(['active', 'inactive'])
+                Rule::in(['active', 'inactive']),
             ],
             'capacity' => 'nullable|integer|min:1',
             'min_rate' => 'nullable|numeric|min:0',
@@ -35,7 +35,7 @@ class RoomTypeController extends Controller
 
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('code', 'like', "%{$search}%");
+                    ->orWhere('code', 'like', "%{$search}%");
             });
         }
 
@@ -71,10 +71,9 @@ class RoomTypeController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Room types retrieved successfully',
-            'data' => $roomTypes
+            'data' => $roomTypes,
         ], 200);
     }
-
 
     /**
      * Create a new room type.
@@ -99,7 +98,7 @@ class RoomTypeController extends Controller
 
             'status' => [
                 'sometimes',
-                Rule::in(['active', 'inactive'])
+                Rule::in(['active', 'inactive']),
             ],
         ]);
 
@@ -117,10 +116,9 @@ class RoomTypeController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Room type created successfully',
-            'data' => $roomType
+            'data' => $roomType,
         ], 201);
     }
-
 
     /**
      * Display one room type.
@@ -131,20 +129,19 @@ class RoomTypeController extends Controller
             ->withCount('rooms')
             ->find($id);
 
-        if (!$roomType) {
+        if (! $roomType) {
             return response()->json([
                 'success' => false,
-                'message' => 'Room type not found'
+                'message' => 'Room type not found',
             ], 404);
         }
 
         return response()->json([
             'success' => true,
             'message' => 'Room type retrieved successfully',
-            'data' => $roomType
+            'data' => $roomType,
         ], 200);
     }
-
 
     /**
      * Update an existing room type.
@@ -153,10 +150,10 @@ class RoomTypeController extends Controller
     {
         $roomType = RoomType::find($id);
 
-        if (!$roomType) {
+        if (! $roomType) {
             return response()->json([
                 'success' => false,
-                'message' => 'Room type not found'
+                'message' => 'Room type not found',
             ], 404);
         }
 
@@ -181,14 +178,38 @@ class RoomTypeController extends Controller
             'facilities' => 'sometimes|nullable|array',
             'facilities.*' => 'string|max:255',
 
-            'image' => 'sometimes|nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
+            'image' => Rule::when(
+                $request->hasFile('image'),
+                ['sometimes', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+                [
+                    'sometimes',
+                    'nullable',
+                    function ($attribute, $value, $fail) use ($roomType) {
+                        $currentImageUrl = $roomType->image
+                            ? Storage::disk('public')->url($roomType->image)
+                            : null;
+
+                        $submittedImageUrl = is_string($value)
+                            ? parse_url($value, PHP_URL_PATH)
+                            : null;
+
+                        if (
+                            $value !== null &&
+                            $value !== $roomType->image &&
+                            $submittedImageUrl !== $currentImageUrl
+                        ) {
+                            $fail('The image field must be an image file or the current image.');
+                        }
+                    },
+                ]
+            ),
 
             'remove_image' => 'sometimes|boolean',
 
             'status' => [
                 'sometimes',
                 'required',
-                Rule::in(['active', 'inactive'])
+                Rule::in(['active', 'inactive']),
             ],
         ]);
 
@@ -228,10 +249,9 @@ class RoomTypeController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Room type updated successfully',
-            'data' => $roomType->fresh()->loadCount('rooms')
+            'data' => $roomType->fresh()->loadCount('rooms'),
         ], 200);
     }
-
 
     /**
      * Delete a room type.
@@ -240,10 +260,10 @@ class RoomTypeController extends Controller
     {
         $roomType = RoomType::find($id);
 
-        if (!$roomType) {
+        if (! $roomType) {
             return response()->json([
                 'success' => false,
-                'message' => 'Room type not found'
+                'message' => 'Room type not found',
             ], 404);
         }
 
@@ -259,14 +279,14 @@ class RoomTypeController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Room type deleted successfully'
+                'message' => 'Room type deleted successfully',
             ], 200);
 
         } catch (QueryException $e) {
 
             return response()->json([
                 'success' => false,
-                'message' => 'Cannot delete this room type because rooms are using it.'
+                'message' => 'Cannot delete this room type because rooms are using it.',
             ], 409);
         }
     }
