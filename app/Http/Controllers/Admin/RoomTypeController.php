@@ -7,9 +7,13 @@ use App\Models\RoomType;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Storage;
 
 class RoomTypeController extends Controller
-{ 
+{
+    /**
+     * Display all room types with search, filters and pagination.
+     */
     public function index(Request $request)
     {
         $request->validate([
@@ -25,7 +29,7 @@ class RoomTypeController extends Controller
         ]);
 
         $query = RoomType::withCount('rooms');
- 
+
         if ($request->filled('search')) {
             $search = $request->search;
 
@@ -34,6 +38,7 @@ class RoomTypeController extends Controller
                   ->orWhere('code', 'like', "%{$search}%");
             });
         }
+
         if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
@@ -71,22 +76,41 @@ class RoomTypeController extends Controller
     }
 
 
+    /**
+     * Create a new room type.
+     */
     public function store(Request $request)
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
+
             'code' => 'required|string|max:50|unique:room_types,code',
+
             'capacity' => 'required|integer|min:1|max:255',
+
             'base_nightly_rate' => 'required|numeric|min:0',
+
             'description' => 'nullable|string',
+
             'facilities' => 'nullable|array',
             'facilities.*' => 'string|max:255',
-            'image' => 'nullable|string|max:255',
+
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
+
             'status' => [
                 'sometimes',
                 Rule::in(['active', 'inactive'])
             ],
         ]);
+
+        // Remove image from validated data.
+        unset($validated['image']);
+
+        // Upload image to storage/app/public/room-types
+        if ($request->hasFile('image')) {
+            $validated['image'] = $request->file('image')
+                ->store('room-types', 'public');
+        }
 
         $roomType = RoomType::create($validated);
 
@@ -97,9 +121,15 @@ class RoomTypeController extends Controller
         ], 201);
     }
 
+
+    /**
+     * Display one room type.
+     */
     public function show($id)
     {
-        $roomType = RoomType::with('rooms')->find($id);
+        $roomType = RoomType::with('rooms')
+            ->withCount('rooms')
+            ->find($id);
 
         if (!$roomType) {
             return response()->json([
@@ -115,6 +145,10 @@ class RoomTypeController extends Controller
         ], 200);
     }
 
+
+    /**
+     * Update an existing room type.
+     */
     public function update(Request $request, $id)
     {
         $roomType = RoomType::find($id);
@@ -134,7 +168,8 @@ class RoomTypeController extends Controller
                 'required',
                 'string',
                 'max:50',
-                Rule::unique('room_types', 'code')->ignore($roomType->id),
+                Rule::unique('room_types', 'code')
+                    ->ignore($roomType->id),
             ],
 
             'capacity' => 'sometimes|required|integer|min:1|max:255',
@@ -146,7 +181,9 @@ class RoomTypeController extends Controller
             'facilities' => 'sometimes|nullable|array',
             'facilities.*' => 'string|max:255',
 
-            'image' => 'sometimes|nullable|string|max:255',
+            'image' => 'sometimes|nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
+
+            'remove_image' => 'sometimes|boolean',
 
             'status' => [
                 'sometimes',
@@ -155,7 +192,38 @@ class RoomTypeController extends Controller
             ],
         ]);
 
+        // Keep the old image path.
+        $oldImage = $roomType->image;
+
+        // Remove file-related fields from normal update data.
+        unset($validated['image'], $validated['remove_image']);
+
+        // Upload a new image if provided.
+        if ($request->hasFile('image')) {
+
+            $newImage = $request->file('image')
+                ->store('room-types', 'public');
+
+            $validated['image'] = $newImage;
+        }
+
+        // Remove the existing image if requested.
+        elseif ($request->boolean('remove_image')) {
+            $validated['image'] = null;
+        }
+
         $roomType->update($validated);
+
+        // Delete old image only after the database update.
+        if (
+            $oldImage &&
+            (
+                $request->hasFile('image') ||
+                $request->boolean('remove_image')
+            )
+        ) {
+            Storage::disk('public')->delete($oldImage);
+        }
 
         return response()->json([
             'success' => true,
@@ -165,6 +233,9 @@ class RoomTypeController extends Controller
     }
 
 
+    /**
+     * Delete a room type.
+     */
     public function destroy($id)
     {
         $roomType = RoomType::find($id);
@@ -177,7 +248,14 @@ class RoomTypeController extends Controller
         }
 
         try {
+            $image = $roomType->image;
+
             $roomType->delete();
+
+            // Delete image after successful database deletion.
+            if ($image) {
+                Storage::disk('public')->delete($image);
+            }
 
             return response()->json([
                 'success' => true,
@@ -185,6 +263,7 @@ class RoomTypeController extends Controller
             ], 200);
 
         } catch (QueryException $e) {
+
             return response()->json([
                 'success' => false,
                 'message' => 'Cannot delete this room type because rooms are using it.'
