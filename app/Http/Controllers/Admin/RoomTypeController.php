@@ -4,13 +4,31 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\RoomType;
+use Cloudinary\Cloudinary;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class RoomTypeController extends Controller
 {
+    /**
+     * Connect to Cloudinary.
+     */
+    private function cloudinary()
+{
+    return new Cloudinary(
+        config('services.cloudinary.url')
+    );
+}
+
+    // return new Cloudinary([
+    //     'cloud' => [
+    //         'cloud_name' => config('zzby4w9u'),
+    //         'api_key' => config('694487652217498'),
+    //         'api_secret' => config('2sAPFi3cFy2KGD-QmPIUQo0inHU'),
+    //     ],
+    // ]);
+
     /**
      * Display all room types with search, filters and pagination.
      */
@@ -82,33 +100,35 @@ class RoomTypeController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-
             'code' => 'required|string|max:50|unique:room_types,code',
-
             'capacity' => 'required|integer|min:1|max:255',
-
             'base_nightly_rate' => 'required|numeric|min:0',
-
             'description' => 'nullable|string',
-
             'facilities' => 'nullable|array',
             'facilities.*' => 'string|max:255',
-
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
-
             'status' => [
                 'sometimes',
                 Rule::in(['active', 'inactive']),
             ],
         ]);
 
-        // Remove image from validated data.
         unset($validated['image']);
 
-        // Upload image to storage/app/public/room-types
+        // Upload image to Cloudinary.
         if ($request->hasFile('image')) {
-            $validated['image'] = $request->file('image')
-                ->store('room-types', 'public');
+
+            $upload = $this->cloudinary()
+                ->uploadApi()
+                ->upload(
+                    $request->file('image')->getRealPath(),
+                    [
+                        'folder' => 'hotel/room-types',
+                    ]
+                );
+
+            $validated['image_url'] = $upload['secure_url'];
+            $validated['image_public_id'] = $upload['public_id'];
         }
 
         $roomType = RoomType::create($validated);
@@ -129,7 +149,7 @@ class RoomTypeController extends Controller
             ->withCount('rooms')
             ->find($id);
 
-        if (! $roomType) {
+        if (!$roomType) {
             return response()->json([
                 'success' => false,
                 'message' => 'Room type not found',
@@ -150,7 +170,7 @@ class RoomTypeController extends Controller
     {
         $roomType = RoomType::find($id);
 
-        if (! $roomType) {
+        if (!$roomType) {
             return response()->json([
                 'success' => false,
                 'message' => 'Room type not found',
@@ -178,31 +198,7 @@ class RoomTypeController extends Controller
             'facilities' => 'sometimes|nullable|array',
             'facilities.*' => 'string|max:255',
 
-            'image' => Rule::when(
-                $request->hasFile('image'),
-                ['sometimes', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
-                [
-                    'sometimes',
-                    'nullable',
-                    function ($attribute, $value, $fail) use ($roomType) {
-                        $currentImageUrl = $roomType->image
-                            ? Storage::disk('public')->url($roomType->image)
-                            : null;
-
-                        $submittedImageUrl = is_string($value)
-                            ? parse_url($value, PHP_URL_PATH)
-                            : null;
-
-                        if (
-                            $value !== null &&
-                            $value !== $roomType->image &&
-                            $submittedImageUrl !== $currentImageUrl
-                        ) {
-                            $fail('The image field must be an image file or the current image.');
-                        }
-                    },
-                ]
-            ),
+            'image' => 'sometimes|nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
 
             'remove_image' => 'sometimes|boolean',
 
@@ -213,37 +209,61 @@ class RoomTypeController extends Controller
             ],
         ]);
 
-        // Keep the old image path.
-        $oldImage = $roomType->image;
+        $oldPublicId = $roomType->image_public_id;
 
-        // Remove file-related fields from normal update data.
         unset($validated['image'], $validated['remove_image']);
 
-        // Upload a new image if provided.
+        $newPublicId = null;
+
+        // Upload new image.
         if ($request->hasFile('image')) {
 
-            $newImage = $request->file('image')
-                ->store('room-types', 'public');
+            $upload = $this->cloudinary()
+                ->uploadApi()
+                ->upload(
+                    $request->file('image')->getRealPath(),
+                    [
+                        'folder' => 'hotel/room-types',
+                    ]
+                );
 
-            $validated['image'] = $newImage;
+            $validated['image_url'] = $upload['secure_url'];
+            $validated['image_public_id'] = $upload['public_id'];
+
+            $newPublicId = $upload['public_id'];
         }
 
-        // Remove the existing image if requested.
+        // Remove existing image.
         elseif ($request->boolean('remove_image')) {
-            $validated['image'] = null;
+
+            $validated['image_url'] = null;
+            $validated['image_public_id'] = null;
         }
 
-        $roomType->update($validated);
+        try {
 
-        // Delete old image only after the database update.
+            $roomType->update($validated);
+
+        } catch (\Throwable $e) {
+
+            // Clean up newly uploaded image if database update fails.
+            if ($newPublicId) {
+                $this->cloudinary()
+                    ->uploadApi()
+                    ->destroy($newPublicId);
+            }
+
+            throw $e;
+        }
+
+        // Delete old image after successful database update.
         if (
-            $oldImage &&
-            (
-                $request->hasFile('image') ||
-                $request->boolean('remove_image')
-            )
+            $oldPublicId &&
+            ($newPublicId || $request->boolean('remove_image'))
         ) {
-            Storage::disk('public')->delete($oldImage);
+            $this->cloudinary()
+                ->uploadApi()
+                ->destroy($oldPublicId);
         }
 
         return response()->json([
@@ -260,7 +280,7 @@ class RoomTypeController extends Controller
     {
         $roomType = RoomType::find($id);
 
-        if (! $roomType) {
+        if (!$roomType) {
             return response()->json([
                 'success' => false,
                 'message' => 'Room type not found',
@@ -268,13 +288,16 @@ class RoomTypeController extends Controller
         }
 
         try {
-            $image = $roomType->image;
+
+            $publicId = $roomType->image_public_id;
 
             $roomType->delete();
 
-            // Delete image after successful database deletion.
-            if ($image) {
-                Storage::disk('public')->delete($image);
+            // Delete image from Cloudinary.
+            if ($publicId) {
+                $this->cloudinary()
+                    ->uploadApi()
+                    ->destroy($publicId);
             }
 
             return response()->json([
