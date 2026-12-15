@@ -13,7 +13,11 @@ class RoomSeeder extends Seeder
         $standard = RoomType::where('code', 'STQ')->first();
         $deluxe = RoomType::where('code', 'DLK')->first();
         $family = RoomType::where('code', 'FAM')->first();
-
+        if (!$standard || !$deluxe || !$family) {
+            throw new \Exception(
+                'Required Room Types not found. Run RoomTypeSeeder first.'
+            );
+        }
         Room::updateOrCreate(
             ['room_number' => '101'],
             [
