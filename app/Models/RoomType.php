@@ -17,7 +17,14 @@ class RoomType extends Model
         'base_nightly_rate',
         'description',
         'facilities',
+
+        // Cloudinary image fields
+        'image_url',
+        'image_public_id',
+
+        // Old local image field (keep for existing data)
         'image',
+
         'status',
     ];
 
