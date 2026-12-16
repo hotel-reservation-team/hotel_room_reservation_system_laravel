@@ -17,7 +17,7 @@ class RoomTypeController extends Controller
     private function cloudinary()
 {
     return new Cloudinary(
-        config('services.cloudinary.url')
+        config('services.cloudinary.team_1')
     );
 }
 

@@ -40,5 +40,5 @@ return [
     'cloudinary' => [
         'url' => env('CLOUDINARY_URL'),  //Saray's URL
         'team_1'  => env('CLOUDINARY_TEAM_1_URL'), //Makara's URL
-    ],
+    ],    
 ];
