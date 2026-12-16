@@ -31,15 +31,14 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
-//     'cloudinary_roomtype' => [
-//     'cloud_name' => env('zzby4w9u'),
-//     'api_key' => env('694487652217498'),
-//     'api_secret' => env('2sAPFi3cFy2KGD-QmPIUQo0inHU'),
-// ],
+    //     'cloudinary_roomtype' => [
+    //     'cloud_name' => env('zzby4w9u'),
+    //     'api_key' => env('694487652217498'),
+    //     'api_secret' => env('2sAPFi3cFy2KGD-QmPIUQo0inHU'),
+    // ],
 
     'cloudinary' => [
-    'url' => env('CLOUDINARY_URL'),
-],
-
-    
+        'url' => env('CLOUDINARY_URL'),  //Saray's URL
+        'team_1'  => env('CLOUDINARY_TEAM_1_URL'), //Makara's URL
+    ],
 ];
