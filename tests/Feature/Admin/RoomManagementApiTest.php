@@ -9,7 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class RoomManagementApiTest extends TestCase
-{
+ {
     use RefreshDatabase;
 
     private function admin(): User

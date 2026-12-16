@@ -31,7 +31,8 @@ class RoomAvailabilityController extends Controller
             ->whereDoesntHave('reservations', function ($query) use ($data) {
                 $query->whereIn('status', ['pending', 'confirmed'])
                     ->where('check_in_date', '<', $data['check_out_date'])
-                    ->where('check_out_date', '>', $data['check_in_date']);
+                    ->where('check_out_date', '>', $data['check_in_date'])
+                    ->when($data['reservation_id'] ?? null, fn ($query, $id) => $query->where('id', '!=', $id));
             })
             ->orderBy('room_number')
             ->get();

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\RoomController;
 use App\Http\Controllers\Admin\RoomTypeController;
+use App\Http\Controllers\Admin\ReservationController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\RoomAvailabilityController;
@@ -39,6 +40,7 @@ Route::middleware(['auth:sanctum', 'admin'])
     ->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index']);
         Route::apiResource('rooms', RoomController::class);
+        Route::apiResource('reservations', ReservationController::class);
         Route::patch('/rooms/{room}/status', [RoomController::class, 'updateStatus']);
         Route::apiResource('room-types', RoomTypeController::class);
     });
