@@ -15,11 +15,29 @@ class UpdateRoomRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'number' => ['sometimes', 'required', 'string', 'max:50', Rule::unique('rooms', 'room_number')->ignore($this->route('room'))],
-            'type' => ['sometimes', 'required', 'string', 'max:100'],
-            'capacity' => ['sometimes', 'required', 'integer', 'min:1', 'max:100'],
-            'price_per_night' => ['sometimes', 'required', 'numeric', 'min:0'],
-            'is_active' => ['sometimes', 'boolean'],
+            'room_type_id' => ['sometimes', 'required', 'integer', 'exists:room_types,id'],
+
+            'room_number' => [
+                'sometimes',
+                'required',
+                'string',
+                'max:50',
+                Rule::unique('rooms', 'room_number')->ignore($this->route('room')),
+            ],
+
+            'floor' => ['sometimes', 'required', 'integer', 'min:1', 'max:255'],
+
+            'status' => [
+                'sometimes',
+                Rule::in(['available', 'occupied', 'maintenance']),
+            ],
+
+            'housekeeping_status' => [
+                'sometimes',
+                Rule::in(['ready', 'dirty', 'cleaning']),
+            ],
+
+            'description' => ['sometimes', 'nullable', 'string'],
         ];
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreRoomRequest extends FormRequest
 {
@@ -14,11 +15,40 @@ class StoreRoomRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'number' => ['required', 'string', 'max:50', 'unique:rooms,room_number'],
-            'type' => ['required', 'string', 'max:100'],
-            'capacity' => ['required', 'integer', 'min:1', 'max:100'],
-            'price_per_night' => ['required', 'numeric', 'min:0'],
-            'is_active' => ['sometimes', 'boolean'],
+            'room_type_id' => [
+                'required',
+                'integer',
+                'exists:room_types,id',
+            ],
+
+            'room_number' => [
+                'required',
+                'string',
+                'max:50',
+                'unique:rooms,room_number',
+            ],
+
+            'floor' => [
+                'required',
+                'integer',
+                'min:1',
+                'max:255',
+            ],
+
+            'status' => [
+                'sometimes',
+                Rule::in(['available', 'occupied', 'maintenance']),
+            ],
+
+            'housekeeping_status' => [
+                'sometimes',
+                Rule::in(['ready', 'dirty', 'cleaning']),
+            ],
+
+            'description' => [
+                'nullable',
+                'string',
+            ],
         ];
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateRoomStatusRequest extends FormRequest
 {
@@ -13,6 +14,11 @@ class UpdateRoomStatusRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['is_active' => ['required', 'boolean']];
+        return [
+            'status' => [
+                'required',
+                Rule::in(['available', 'occupied', 'maintenance']),
+            ],
+        ];
     }
 }
