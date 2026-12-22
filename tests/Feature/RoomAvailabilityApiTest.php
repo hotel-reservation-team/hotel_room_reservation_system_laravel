@@ -47,6 +47,22 @@ class RoomAvailabilityApiTest extends TestCase
             ->assertJsonPath('meta.count', 1);
     }
 
+    public function test_checked_in_reservations_block_room_availability(): void
+    {
+        $type = RoomType::create(['name' => 'Standard', 'code' => 'CHK', 'capacity' => 2, 'base_nightly_rate' => 80, 'status' => 'active']);
+        $room = Room::create(['room_type_id' => $type->id, 'room_number' => '202', 'floor' => 2]);
+        Reservation::create([
+            'room_id' => $room->id,
+            'check_in_date' => '2030-06-10',
+            'check_out_date' => '2030-06-12',
+            'status' => 'checked_in',
+        ]);
+
+        $this->getJson('/api/rooms/availability?check_in_date=2030-06-10&check_out_date=2030-06-12')
+            ->assertOk()
+            ->assertJsonPath('meta.count', 0);
+    }
+
     public function test_it_filters_by_guest_capacity_and_room_type(): void
     {
         $standard = RoomType::create(['name' => 'Standard', 'code' => 'STD', 'capacity' => 2, 'base_nightly_rate' => 80, 'status' => 'active']);

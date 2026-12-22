@@ -29,7 +29,7 @@ class RoomAvailabilityController extends Controller
                     });
             })
             ->whereDoesntHave('reservations', function ($query) use ($data) {
-                $query->whereIn('status', ['pending', 'confirmed'])
+                $query->whereIn('status', ['pending', 'confirmed', 'checked_in'])
                     ->where('check_in_date', '<', $data['check_out_date'])
                     ->where('check_out_date', '>', $data['check_in_date']);
             })

@@ -79,10 +79,10 @@ class ReservationManagementApiTest extends TestCase
 
         $this->actingAs($admin, 'sanctum')
             ->patchJson("/api/admin/reservations/{$reservationId}", [
-                'status' => 'confirmed',
+                'guest_name' => 'Updated Guest',
             ])
             ->assertOk()
-            ->assertJsonPath('data.status', 'confirmed');
+            ->assertJsonPath('data.guest_name', 'Updated Guest');
 
         $this->actingAs($admin, 'sanctum')
             ->deleteJson("/api/admin/reservations/{$reservationId}")
@@ -143,5 +143,78 @@ class ReservationManagementApiTest extends TestCase
         $this->actingAs($user, 'sanctum')
             ->getJson('/api/admin/reservations')
             ->assertForbidden();
+    }
+
+    public function test_generic_update_rejects_check_in_and_check_out_statuses(): void
+    {
+        $admin = $this->admin();
+        $room = $this->room();
+        $reservation = Reservation::create($this->payload($room->id));
+
+        foreach (['checked_in', 'checked_out'] as $status) {
+            $this->actingAs($admin, 'sanctum')
+                ->patchJson("/api/admin/reservations/{$reservation->id}", [
+                    'status' => $status,
+                ])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['status']);
+        }
+    }
+
+    public function test_generic_update_cannot_change_payment_status(): void
+    {
+        $admin = $this->admin();
+        $room = $this->room();
+        $reservation = Reservation::create($this->payload($room->id));
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/admin/reservations/{$reservation->id}", [
+                'payment_status' => 'paid',
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseHas('reservations', [
+            'id' => $reservation->id,
+            'payment_status' => 'unpaid',
+        ]);
+    }
+
+    public function test_room_type_change_after_deposit_is_rejected(): void
+    {
+        $admin = $this->admin();
+        $firstRoom = $this->room();
+        $secondRoomType = RoomType::create([
+            'name' => 'Suite',
+            'code' => 'STE-'.fake()->unique()->numberBetween(100, 999),
+            'capacity' => 4,
+            'base_nightly_rate' => 150,
+            'status' => 'active',
+        ]);
+        $secondRoom = Room::create([
+            'room_type_id' => $secondRoomType->id,
+            'room_number' => '20'.fake()->unique()->numberBetween(1, 9),
+            'floor' => 2,
+            'status' => 'available',
+            'housekeeping_status' => 'ready',
+        ]);
+        $reservation = Reservation::create($this->payload($firstRoom->id, [
+            'total_price' => 160,
+            'deposit_amount' => 48,
+            'deposit_due' => 48,
+            'remaining_amount' => 112,
+            'payment_status' => 'unpaid',
+        ]));
+
+        $this->actingAs($admin, 'sanctum')
+            ->postJson("/api/admin/reservations/{$reservation->id}/deposit-payment", [
+                'payment_method' => 'cash',
+            ]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/admin/reservations/{$reservation->id}", [
+                'room_id' => $secondRoom->id,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['room_id']);
     }
 }
