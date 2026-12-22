@@ -5,12 +5,14 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Reservation extends Model
 {
     use HasFactory;
 
     protected $fillable = [
+        'reservation_code',
         'room_id',
         'guest_name',
         'guest_email',
@@ -22,6 +24,10 @@ class Reservation extends Model
         'special_requests',
         'total_price',
         'status',
+        'deposit_amount',
+        'deposit_due',
+        'remaining_amount',
+        'payment_status',
     ];
 
     protected $casts = [
@@ -30,10 +36,20 @@ class Reservation extends Model
         'adults' => 'integer',
         'children' => 'integer',
         'total_price' => 'decimal:2',
+        'deposit_amount' => 'decimal:2',
+        'deposit_due' => 'decimal:2',
+        'remaining_amount' => 'decimal:2',
     ];
 
     public function room(): BelongsTo
     {
         return $this->belongsTo(Room::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class)
+            ->latest('paid_at')
+            ->latest('id');
     }
 }

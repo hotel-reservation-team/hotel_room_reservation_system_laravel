@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Str;
 
 class ReservationController extends Controller
 {
@@ -54,8 +55,19 @@ class ReservationController extends Controller
                 $nights = Carbon::parse($validated['check_in_date'])
                     ->diffInDays(Carbon::parse($validated['check_out_date']));
 
-                $validated['total_price'] = $nights * $room->roomType->base_nightly_rate;
+                $totalPrice = $nights * $room->roomType->base_nightly_rate;
+
+                $depositAmount = round($totalPrice * 0.30, 2);
+
+                $remainingAmount = round($totalPrice - $depositAmount, 2);
+
+                $validated['total_price'] = $totalPrice;
+                $validated['deposit_amount'] = $depositAmount;
+                $validated['deposit_due'] = $depositAmount;
+                $validated['remaining_amount'] = $remainingAmount;
+                $validated['payment_status'] = 'unpaid';
                 $validated['status'] = 'pending';
+                $validated['reservation_code'] = $this->generateReservationCode();
 
                 return Reservation::create($validated);
             }
@@ -75,7 +87,10 @@ class ReservationController extends Controller
     {
         return response()->json([
             'success' => true,
-            'data' => $reservation->load('room.roomType'),
+            'data' => $reservation->load([
+                'room.roomType',
+                'payments.recordedBy:id,name',
+            ]),
         ]);
     }
 
@@ -96,6 +111,10 @@ class ReservationController extends Controller
             $reservation,
             $shouldRecalculatePrice
         ) {
+            $reservation = Reservation::query()
+                ->lockForUpdate()
+                ->findOrFail($reservation->getKey());
+
             $effectiveData = array_merge([
                 'room_id' => $reservation->room_id,
                 'check_in_date' => $reservation->check_in_date->format('Y-m-d'),
@@ -104,9 +123,30 @@ class ReservationController extends Controller
             ], $validated);
 
             if ($shouldRecalculatePrice) {
+                if (in_array($reservation->status, ['checked_in', 'checked_out'], true)) {
+                    throw ValidationException::withMessages([
+                        'reservation' => [
+                            'Room or date changes are not allowed after check-in or check-out.',
+                        ],
+                    ]);
+                }
+
                 $room = Room::with('roomType')
                     ->lockForUpdate()
                     ->findOrFail($effectiveData['room_id']);
+
+                if (
+                    $this->depositPaid($reservation) > 0
+                    && $effectiveData['room_id'] !== $reservation->room_id
+                    && Room::whereKey($reservation->room_id)->value('room_type_id')
+                        !== $room->room_type_id
+                ) {
+                    throw ValidationException::withMessages([
+                        'room_id' => [
+                            'Changing to a different room type after a deposit has been paid is not supported. Cancel the reservation and create a new one instead.',
+                        ],
+                    ]);
+                }
 
                 if (
                     !$room->roomType ||
@@ -124,10 +164,62 @@ class ReservationController extends Controller
                 $nights = Carbon::parse($effectiveData['check_in_date'])
                     ->diffInDays(Carbon::parse($effectiveData['check_out_date']));
 
-                $validated['total_price'] =
-                    $nights * $room->roomType->base_nightly_rate;
+                $totalPrice = $nights * $room->roomType->base_nightly_rate;
+
+                $depositAmount = round($totalPrice * 0.30, 2);
+
+                $remainingAmount = round($totalPrice - $depositAmount, 2);
+                $depositPaid = $this->depositPaid($reservation);
+
+                $validated['total_price'] = $totalPrice;
+                $validated['deposit_amount'] = $depositAmount;
+                $validated['deposit_due'] = $this->depositDueAfterPriceChange(
+                    $reservation,
+                    $totalPrice,
+                    $depositAmount,
+                    $depositPaid
+                );
+                $validated['remaining_amount'] = $remainingAmount;
+
+                if ($depositPaid <= 0) {
+                    $validated['status'] = 'pending';
+                    $validated['payment_status'] = 'unpaid';
+                } else {
+                    $validated['payment_status'] = 'partially_paid';
+
+                    // A paid deposit keeps the reservation active when dates
+                    // are reduced. An explicit cancellation is still allowed.
+                    if (($validated['status'] ?? $reservation->status) !== 'cancelled') {
+                        $validated['status'] = 'confirmed';
+                    }
+                }
             } else {
                 $this->ensureRoomIsAvailable($effectiveData, $reservation);
+            }
+
+            $requestedStatus = $validated['status'] ?? null;
+            if ($requestedStatus === 'pending' && $this->depositPaid($reservation) > 0) {
+                throw ValidationException::withMessages([
+                    'status' => ['A reservation with a recorded deposit cannot return to pending.'],
+                ]);
+            }
+
+            if (
+                $requestedStatus === 'confirmed'
+                && ((float) $reservation->deposit_due > 0
+                    || $this->depositPaid($reservation) <= 0)
+            ) {
+                throw ValidationException::withMessages([
+                    'status' => ['A reservation cannot be confirmed before the deposit is recorded.'],
+                ]);
+            }
+
+            if (($validated['status'] ?? null) === 'confirmed'
+                && (float) $reservation->deposit_due > 0
+            ) {
+                throw ValidationException::withMessages([
+                    'status' => ['A reservation cannot be confirmed before the deposit is paid.'],
+                ]);
             }
 
             $reservation->update($validated);
@@ -142,11 +234,54 @@ class ReservationController extends Controller
         ]);
     }
 
+    private function depositPaid(Reservation $reservation): float
+    {
+        return round((float) $reservation->payments()
+            ->where('payment_type', 'deposit')
+            ->sum('amount'), 2);
+    }
+
+    private function depositDueAfterPriceChange(
+        Reservation $reservation,
+        float $newTotalPrice,
+        float $newDepositAmount,
+        float $depositPaid
+    ): float {
+        $oldTotalPrice = (float) $reservation->total_price;
+        $oldDepositAmount = (float) $reservation->deposit_amount;
+
+        if ($depositPaid <= 0) {
+            return $newDepositAmount;
+        }
+
+        if ($newTotalPrice > $oldTotalPrice) {
+            // If a previous reduction left the historical deposit larger than
+            // the current reference deposit, the old payment is not credited
+            // against the later extension. Only the extension's deposit is due.
+            if ($depositPaid > $oldDepositAmount) {
+                return round(max($newDepositAmount - $oldDepositAmount, 0), 2);
+            }
+
+            return round(max($newDepositAmount - $depositPaid, 0), 2);
+        }
+
+        // A reduction never creates a refund or a negative due amount.
+        return round(max($newDepositAmount - $depositPaid, 0), 2);
+    }
+
     /**
      * Remove the specified resource from storage.
      */
     public function destroy(Reservation $reservation): JsonResponse
     {
+        if ($reservation->payments()->exists()) {
+            throw ValidationException::withMessages([
+                'reservation' => [
+                    'Reservations with payment history cannot be deleted. Cancel the reservation instead.',
+                ],
+            ]);
+        }
+
         $reservation->delete();
 
         return response()->json([
@@ -239,7 +374,7 @@ class ReservationController extends Controller
 
         $query = Reservation::query()
             ->where('room_id', $roomId)
-            ->whereIn('status', ['pending', 'confirmed'])
+            ->whereIn('status', ['pending', 'confirmed', 'checked_in'])
             ->where('check_in_date', '<', $checkOut)
             ->where('check_out_date', '>', $checkIn);
 
@@ -253,5 +388,35 @@ class ReservationController extends Controller
                 'message' => 'This room is already reserved for the selected dates.',
             ], 422));
         }
+    }
+    private function generateReservationCode(): string
+    {
+        do {
+            $code = 'RES-' . now()->year . '-' . strtoupper(Str::random(6));
+
+            $exists = Reservation::where('reservation_code', $code)->exists();
+        } while ($exists);
+        return $code;
+    }
+
+    public function lookup(string $reservation_code): JsonResponse
+    {
+        $reservation = Reservation::with([
+            'room.roomType',
+            'payments.recordedBy:id,name',
+        ])
+            ->where('reservation_code', $reservation_code)
+            ->first();
+        if (!$reservation) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Reservation not found.',
+            ], 404);
+        }
+        return response()->json([
+            'success' => true,
+            'message' => 'Reservation retrieved successfully.',
+            'data' => $reservation,
+        ]);
     }
 }
