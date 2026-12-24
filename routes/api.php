@@ -51,6 +51,10 @@ Route::middleware(['auth:sanctum', 'admin'])
             PaymentController::class,
             'recordCheckInPayment',
         ]);
+        Route::post('/reservations/{reservation}/check-in', [
+            ReservationController::class,
+            'checkIn',
+        ]);
         Route::apiResource('reservations', ReservationController::class);
         Route::get('/reservations/lookup/{reservation_code}', [ReservationController::class, 'lookup']);
     });
