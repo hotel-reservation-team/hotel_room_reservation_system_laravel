@@ -91,4 +91,8 @@ Route::middleware([
             PaymentController::class,
             'recordCheckInPayment',
         ]);
+        Route::post('/reservations/{reservation}/check-in', [
+            ReservationController::class,
+            'checkIn',
+        ]);
     });

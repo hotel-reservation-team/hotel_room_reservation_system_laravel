@@ -19,6 +19,7 @@ class Reservation extends Model
         'guest_phone',
         'check_in_date',
         'check_out_date',
+        'checked_in_at',
         'adults',
         'children',
         'special_requests',
@@ -33,6 +34,7 @@ class Reservation extends Model
     protected $casts = [
         'check_in_date' => 'date:Y-m-d',
         'check_out_date' => 'date:Y-m-d',
+        'checked_in_at' => 'datetime',
         'adults' => 'integer',
         'children' => 'integer',
         'total_price' => 'decimal:2',

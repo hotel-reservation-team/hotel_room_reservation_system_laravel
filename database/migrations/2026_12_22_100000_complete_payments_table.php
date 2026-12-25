@@ -16,7 +16,7 @@ return new class extends Migration
             $table->decimal('amount', 10, 2);
             $table->enum('payment_method', ['cash', 'bank_transfer']);
             $table->string('transaction_reference')->nullable();
-            $table->timestamp('paid_at');
+            $table->timestamp('paid_at')->nullable();
             $table->foreignId('recorded_by')
                 ->nullable()
                 ->constrained('users')
