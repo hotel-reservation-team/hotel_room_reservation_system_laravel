@@ -10,6 +10,7 @@ use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\RoomAvailabilityController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Admin\CheckInController;
 
 Route::post('/forgot-password', [
     PasswordController::class,
@@ -52,7 +53,7 @@ Route::middleware(['auth:sanctum', 'admin'])
             'recordCheckInPayment',
         ]);
         Route::post('/reservations/{reservation}/check-in', [
-            ReservationController::class,
+            CheckInController::class,
             'checkIn',
         ]);
         Route::apiResource('reservations', ReservationController::class);
