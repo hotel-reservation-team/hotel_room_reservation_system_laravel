@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\RoomController;
 use App\Http\Controllers\Admin\RoomTypeController;
 use App\Http\Controllers\Admin\ReservationController;
 use App\Http\Controllers\Admin\PaymentController;
+use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\RoomAvailabilityController;
@@ -36,21 +37,58 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
 });
 
-Route::middleware(['auth:sanctum', 'admin'])
+
+// Admin only
+
+Route::middleware(['auth:sanctum', 'active', 'admin'])
     ->prefix('admin')
     ->group(function () {
+
         Route::get('/dashboard', [DashboardController::class, 'index']);
+
         Route::apiResource('rooms', RoomController::class);
-        Route::patch('/rooms/{room}/status', [RoomController::class, 'updateStatus']);
+        Route::patch('/rooms/{room}/status', [
+            RoomController::class,
+            'updateStatus',
+        ]);
+
         Route::apiResource('room-types', RoomTypeController::class);
+
+        Route::apiResource('staff', StaffController::class)
+            ->except(['destroy']);
+
+        Route::patch('/staff/{staff}/status', [
+            StaffController::class,
+            'updateStatus',
+        ]);
+    });
+
+
+// Admin and Receptionist
+
+Route::middleware([
+    'auth:sanctum',
+    'active',
+    'admin_or_receptionist',
+])
+    ->prefix('operations')
+    ->group(function () {
+
+        Route::apiResource('reservations', ReservationController::class)
+            ->except(['destroy']);
+
+        Route::get('/reservations/lookup/{reservation_code}', [
+            ReservationController::class,
+            'lookup',
+        ]);
+
         Route::post('/reservations/{reservation}/deposit-payment', [
             PaymentController::class,
             'recordDepositPayment',
         ]);
+
         Route::post('/reservations/{reservation}/check-in-payment', [
             PaymentController::class,
             'recordCheckInPayment',
         ]);
-        Route::apiResource('reservations', ReservationController::class);
-        Route::get('/reservations/lookup/{reservation_code}', [ReservationController::class, 'lookup']);
     });
