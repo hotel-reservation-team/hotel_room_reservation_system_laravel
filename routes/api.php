@@ -6,12 +6,13 @@ use App\Http\Controllers\Admin\RoomTypeController;
 use App\Http\Controllers\Admin\ReservationController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\StaffController;
+use App\Http\Controllers\Admin\CheckInController;
+use App\Http\Controllers\Admin\CheckoutController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\RoomAvailabilityController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Admin\CheckInController;
 
 Route::post('/forgot-password', [
     PasswordController::class,
@@ -38,7 +39,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
 });
 
-
 // Admin only
 
 Route::middleware(['auth:sanctum', 'active', 'admin'])
@@ -47,7 +47,13 @@ Route::middleware(['auth:sanctum', 'active', 'admin'])
 
         Route::get('/dashboard', [DashboardController::class, 'index']);
 
+        Route::post('/reservations/{reservation}/check-out', [
+            CheckoutController::class,
+            'checkOut',
+        ]);
+
         Route::apiResource('rooms', RoomController::class);
+
         Route::patch('/rooms/{room}/status', [
             RoomController::class,
             'updateStatus',
@@ -63,7 +69,6 @@ Route::middleware(['auth:sanctum', 'active', 'admin'])
             'updateStatus',
         ]);
     });
-
 
 // Admin and Receptionist
 
@@ -92,6 +97,7 @@ Route::middleware([
             PaymentController::class,
             'recordCheckInPayment',
         ]);
+
         Route::post('/reservations/{reservation}/check-in', [
             CheckInController::class,
             'checkIn',
