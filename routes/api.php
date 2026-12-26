@@ -63,6 +63,11 @@ Route::middleware(['auth:sanctum', 'active', 'admin'])
             StaffController::class,
             'updateStatus',
         ]);
+        Route::post(
+        '/reservations/{reservation}/check-in',
+        [CheckInController::class, 'checkIn']
+        )->name('admin.reservations.check-in');
+
     });
 
 
