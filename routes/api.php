@@ -47,11 +47,6 @@ Route::middleware(['auth:sanctum', 'active', 'admin'])
 
         Route::get('/dashboard', [DashboardController::class, 'index']);
 
-        Route::post('/reservations/{reservation}/check-out', [
-            CheckoutController::class,
-            'checkOut',
-        ]);
-
         Route::apiResource('rooms', RoomController::class);
 
         Route::patch('/rooms/{room}/status', [
@@ -69,6 +64,7 @@ Route::middleware(['auth:sanctum', 'active', 'admin'])
             'updateStatus',
         ]);
     });
+
 
 // Admin and Receptionist
 
@@ -101,5 +97,10 @@ Route::middleware([
         Route::post('/reservations/{reservation}/check-in', [
             CheckInController::class,
             'checkIn',
+        ]);
+
+        Route::post('/reservations/{reservation}/check-out', [
+            CheckoutController::class,
+            'checkOut',
         ]);
     });
