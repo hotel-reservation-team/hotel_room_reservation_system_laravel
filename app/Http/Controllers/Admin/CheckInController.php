@@ -76,10 +76,7 @@ class CheckInController extends Controller
                 ->whereNotNull('paid_at')
                 ->sum('amount');
 
-            if (
-                (float) $reservation->deposit_due > 0 ||
-                $depositPaid < (float) $reservation->deposit_amount
-            ) {
+            if ((float) $reservation->deposit_due > 0) {
                 throw ValidationException::withMessages([
                     'deposit' => [
                         'The required deposit payment has not been completed.',
