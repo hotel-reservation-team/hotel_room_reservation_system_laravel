@@ -43,7 +43,11 @@ class CheckInController extends Controller
                 ]);
             }
 
-            if (!$reservation->check_in_date->isSameDay(today())) {
+            $todayInCambodia = now('Asia/Phnom_Penh')->toDateString();
+
+            $reservationCheckInDate = $reservation->check_in_date->toDateString();
+
+            if ($reservationCheckInDate !== $todayInCambodia) {
                 throw ValidationException::withMessages([
                     'check_in_date' => [
                         'Check-in is only allowed on the reserved check-in date.',
