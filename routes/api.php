@@ -64,10 +64,9 @@ Route::middleware(['auth:sanctum', 'active', 'admin'])
             'updateStatus',
         ]);
         Route::post(
-        '/reservations/{reservation}/check-in',
-        [CheckInController::class, 'checkIn']
+            '/reservations/{reservation:reservation_code}/check-in',
+            [CheckInController::class, 'checkIn']
         )->name('admin.reservations.check-in');
-
     });
 
 
@@ -99,10 +98,10 @@ Route::middleware([
             'recordCheckInPayment',
         ]);
 
-        Route::post('/reservations/{reservation}/check-in', [
-            CheckInController::class,
-            'checkIn',
-        ]);
+        Route::post(
+            '/reservations/{reservation:reservation_code}/check-in',
+            [CheckInController::class, 'checkIn']
+        );
 
         Route::post('/reservations/{reservation}/check-out', [
             CheckoutController::class,
