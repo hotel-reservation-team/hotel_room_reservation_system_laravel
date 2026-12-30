@@ -103,7 +103,7 @@ Route::middleware([
             [CheckInController::class, 'checkIn']
         );
 
-        Route::post('/reservations/{reservation}/check-out', [
+        Route::post('/reservations/{reservation:reservation_code}/check-out', [
             CheckoutController::class,
             'checkOut',
         ]);
