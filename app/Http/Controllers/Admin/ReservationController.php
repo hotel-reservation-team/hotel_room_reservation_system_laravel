@@ -50,6 +50,7 @@ class ReservationController extends Controller
                         'room_id' => ['This room is currently unavailable.'],
                     ]);
                 }
+                $this->ensureGuestCapacity($validated);
                 $this->ensureRoomIsAvailable($validated);
 
                 $nights = Carbon::parse($validated['check_in_date'])
@@ -119,8 +120,12 @@ class ReservationController extends Controller
                 'room_id' => $reservation->room_id,
                 'check_in_date' => $reservation->check_in_date->format('Y-m-d'),
                 'check_out_date' => $reservation->check_out_date->format('Y-m-d'),
+                'adults' => $reservation->adults,
+                'children' => $reservation->children,
                 'status' => $reservation->status,
             ], $validated);
+
+            $this->ensureGuestCapacity($effectiveData);
 
             if ($shouldRecalculatePrice) {
                 if (in_array($reservation->status, ['checked_in', 'checked_out'], true)) {
@@ -389,6 +394,29 @@ class ReservationController extends Controller
             ], 422));
         }
     }
+
+    private function ensureGuestCapacity(array $data): void
+    {
+        $room = Room::with('roomType')->find($data['room_id'] ?? null);
+
+        if (!$room?->roomType) {
+            return;
+        }
+
+        $adults = (int) ($data['adults'] ?? 0);
+        $children = (int) ($data['children'] ?? 0);
+        $guests = $adults + $children;
+        $capacity = (int) $room->roomType->capacity;
+
+        if ($guests > $capacity) {
+            throw ValidationException::withMessages([
+                'adults' => [
+                    "The total number of guests (adults + children) cannot exceed this room's capacity of {$capacity}.",
+                ],
+            ]);
+        }
+    }
+
     private function generateReservationCode(): string
     {
         do {
